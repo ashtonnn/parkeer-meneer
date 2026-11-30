@@ -327,10 +327,26 @@ function pmStreetMidpoint(geometries){
 }
 let pmStreetRequest=0;
 const pmStreetCache=new Map();
+async function pmFullStreet(name,point){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),11500);
+ try{
+  const r=await fetch('/api/street-geometry?'+new URLSearchParams({name,lat:point.lat,lon:point.lon}),{signal:controller.signal});
+  if(!r.ok)return null;
+  const data=await r.json(),geometries=Array.isArray(data.geometries)?data.geometries:[];
+  const center=pmStreetMidpoint(geometries);
+  return center?{name,...center,centerSource:'full_geometry',geometries}:null;
+ }catch(e){return null}finally{clearTimeout(timer)}
+}
 async function resolveStreet(q){
  const key=q.trim().toLowerCase(),e=examples.find(x=>x.name.toLowerCase()===key);
  if(pmStreetCache.has(key))return {...pmStreetCache.get(key)};
+ // For known streets use the full named road geometry immediately.
+ if(e){
+  const full=await pmFullStreet(e.name,e);
+  if(full){pmStreetCache.set(key,full);return {...full}}
+ }
  const c=new AbortController(),t=setTimeout(()=>c.abort(),6500);
+ let street=null;
  try{
   const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&addressdetails=1&limit=10&q='+encodeURIComponent(q+', Rotterdam, Nederland'),{signal:c.signal});
   if(!r.ok)throw Error('Straatdata niet beschikbaar');
@@ -341,15 +357,18 @@ async function resolveStreet(q){
   const named=roads.filter(x=>roadName(x).toLowerCase()===key);
   const candidate=named[0]||(!e?roads.find(x=>roadName(x).toLowerCase().startsWith(key)):null);
   const match=candidate||local.find(x=>(x.category||x.class)==='highway'&&roadName(x).toLowerCase()===key);
-  if(!match)return e?{...e,centerSource:'fallback'}:null;
-  const geometries=candidate?roads.filter(x=>roadName(x).toLowerCase()===roadName(candidate).toLowerCase()).map(x=>x.geojson):[];
-  const center=pmStreetMidpoint(geometries);
-  const point=center||e||{lat:Number(match.lat),lon:Number(match.lon)};
-  if(!Number.isFinite(point.lat)||!Number.isFinite(point.lon))return null;
-  const street={name:e?.name||roadName(match)||q,lat:point.lat,lon:point.lon,centerSource:center?'geometry':'fallback',geometries};
-  if(center)pmStreetCache.set(key,street);
-  return {...street};
- }catch(err){return e?{...e,centerSource:'fallback'}:null}finally{clearTimeout(t)}
+  if(match){
+   const geometries=candidate?roads.filter(x=>roadName(x).toLowerCase()===roadName(candidate).toLowerCase()).map(x=>x.geojson):[];
+   const center=pmStreetMidpoint(geometries),point=center||e||{lat:Number(match.lat),lon:Number(match.lon)};
+   if(Number.isFinite(point.lat)&&Number.isFinite(point.lon))street={name:e?.name||roadName(match)||q,lat:point.lat,lon:point.lon,centerSource:center?'geometry':'fallback',geometries};
+  }
+ }catch(err){}finally{clearTimeout(t)}
+ if(!street)return e?{...e,centerSource:'fallback'}:null;
+ if(!e){
+  const full=await pmFullStreet(street.name,street);
+  if(full){pmStreetCache.set(key,full);pmStreetCache.set(full.name.toLowerCase(),full);return {...full}}
+ }
+ return street;
 }
 function pmCenterRadius(circle){
  if(!map||!circle)return;
@@ -373,15 +392,16 @@ function highlightStreet(street){
  const circle=L.circle(center,{radius:radiusMeters,color:'#075cb4',weight:4,fillColor:'#3b82f6',fillOpacity:.16}).addTo(group);
  circle.bindPopup('Zoekgebied: '+radiusMeters+' meter rondom '+street.name+'. Dit is een zoekradius, geen officiële wijkgrens.');
  for(const geometry of street.geometries||[]){
-  L.geoJSON(geometry,{style:{color:'#ffffff',weight:13,opacity:.95,lineCap:'round',lineJoin:'round'},interactive:false}).addTo(group);
-  L.geoJSON(geometry,{style:{color:'#0057d9',weight:9,opacity:1,lineCap:'round',lineJoin:'round'},interactive:false}).addTo(group);
+  L.geoJSON(geometry,{style:{color:'#ffffff',weight:6,opacity:.9,lineCap:'round',lineJoin:'round'},interactive:false}).addTo(group);
+  L.geoJSON(geometry,{style:{color:'#0057d9',weight:3.5,opacity:1,lineCap:'round',lineJoin:'round'},interactive:false}).addTo(group);
  }
  if(!marker)marker=L.marker(center).addTo(map);
+ marker.setIcon(L.divIcon({className:'pm-street-center',html:'<svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 35C12 30 2 21 2 14a13 13 0 0 1 26 0c0 7-10 16-13 21Z" fill="#d92e62" stroke="white" stroke-width="2"/><circle cx="15" cy="14" r="4" fill="white"/></svg>',iconSize:[30,38],iconAnchor:[15,35]}));
  marker.setLatLng(center);
- marker.bindPopup('<b>📍 '+street.name.replace(/[<>&]/g,'')+'</b><br>'+(street.centerSource==='geometry'?'Midden van de gevonden straatgeometrie':'Geschatte straatlocatie'));
+ marker.bindPopup('<b>📍 '+street.name.replace(/[<>&]/g,'')+'</b><br>'+(street.centerSource==='full_geometry'?'Midden van de opgehaalde straatgeometrie':street.centerSource==='geometry'?'Midden van beschikbare straatdelen':'Geschatte straatlocatie'));
  marker.closePopup();
  map.invalidateSize({pan:false});pmCenterRadius(circle);
- $('previewStatus').textContent=street.centerSource==='geometry'?'Zoekgebied gecentreerd op het midden van '+street.name+'.':'Zoekgebied rond de geschatte locatie van '+street.name+'; straatlijn niet beschikbaar.';
+ $('previewStatus').textContent=street.centerSource==='full_geometry'?'Zoekgebied gecentreerd op '+street.name+' (OSM-straatgeometrie).':street.centerSource==='geometry'?'Zoekgebied rond '+street.name+'; alleen een deel van de straatgeometrie is beschikbaar.':'Zoekgebied rond de geschatte locatie van '+street.name+'; straatlijn niet beschikbaar.';
 }
 async function previewStreet(q){
  q=q.trim();if(!q)return;
@@ -399,7 +419,7 @@ async function search(q){
  q=(q||'').trim();if(!q)q=(preview&&preview.name)||(chosen&&chosen.name)||'Weena';
  const requestId=++pmStreetRequest;
  $('geoStatus').textContent='Straat zoeken…';
- const street=preview?.centerSource==='geometry'&&preview.name.toLowerCase()===q.toLowerCase()?{...preview}:await resolveStreet(q);
+ const street=preview?.centerSource&&preview.name.toLowerCase()===q.toLowerCase()?{...preview}:await resolveStreet(q);
  if(requestId!==pmStreetRequest)return;
  if(!street){$('geoStatus').textContent='Straat niet gevonden of zoekservice niet bereikbaar. Probeer Weena, Coolsingel of Meent.';return}
  chosen=street;preview=street;seed=hash(street.name);selected=null;hour=12;minute=0;$('timeSlider').value=48;stopPlay();
