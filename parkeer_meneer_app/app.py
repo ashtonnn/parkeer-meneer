@@ -466,5 +466,64 @@ def school_bgt():
             _bgt_cache.clear()
     return jsonify(payload)
 
+
+# Exact-name OSM road ways, not the limited Nominatim search result list.
+_street_geometry_cache={}
+_street_geometry_lock=threading.Lock()
+
+@app.get("/api/street-geometry")
+def street_geometry():
+    import json
+    import math
+    name=request.args.get("name","").strip()
+    try:
+        lat=float(request.args.get("lat",""))
+        lon=float(request.args.get("lon",""))
+        if not (51.80 <= lat <= 52.05 and 4.20 <= lon <= 4.70):
+            raise ValueError()
+    except (ValueError,TypeError):
+        return jsonify(error="Ongeldige Rotterdamse locatie"),400
+    if not name or len(name)>120 or any(ord(c)<32 for c in name):
+        return jsonify(error="Ongeldige straatnaam"),400
+    key=(name.casefold(),round(lat,2),round(lon,2))
+    now=time.monotonic()
+    with _street_geometry_lock:
+        cached=_street_geometry_cache.get(key)
+        if cached and cached[0]>now:
+            return jsonify(cached[1])
+    # Exact name, bounded around the geocoded street. JSON escaping prevents query injection.
+    query='[out:json][timeout:7];way["highway"]["name"='+json.dumps(name,ensure_ascii=False)+'](around:5000,'+str(lat)+','+str(lon)+');out geom;'
+    try:
+        response=requests.post("https://overpass-api.de/api/interpreter",data={"data":query},headers=HEADERS,timeout=(3,8))
+        response.raise_for_status()
+        if len(response.content)>2500000:
+            raise ValueError("Straatgeometrie te groot")
+        data=response.json()
+        if data.get("remark"):
+            raise ValueError("Onvolledig Overpass-antwoord")
+        ways=[]
+        for item in data.get("elements",[]):
+            if item.get("type")!="way":
+                continue
+            tags=item.get("tags",{})
+            if tags.get("name","").casefold()!=name.casefold():
+                continue
+            points=[[p["lon"],p["lat"]] for p in item.get("geometry",[]) if isinstance(p.get("lon"),(int,float)) and isinstance(p.get("lat"),(int,float)) and math.isfinite(p["lon"]) and math.isfinite(p["lat"])]
+            if len(points)>=2:
+                ways.append((tags.get("highway",""),{"type":"LineString","coordinates":points}))
+        main_types={"motorway","trunk","primary","secondary","tertiary","unclassified","residential","living_street","pedestrian"}
+        main=[g for kind,g in ways if kind in main_types]
+        geometries=main or [g for kind,g in ways]
+        payload={"status":"available" if geometries else "not_found","source":"OpenStreetMap / Overpass","geometries":geometries}
+        ttl=3600 if geometries else 120
+    except (requests.RequestException,ValueError,TypeError,AttributeError,KeyError):
+        payload={"status":"unavailable","source":"OpenStreetMap / Overpass","geometries":[]}
+        ttl=60
+    with _street_geometry_lock:
+        if len(_street_geometry_cache)>=128:
+            _street_geometry_cache.clear()
+        _street_geometry_cache[key]=(now+ttl,payload)
+    return jsonify(payload)
+
 if __name__=="__main__":
     app.run(host="0.0.0.0",port=5000,debug=False)
