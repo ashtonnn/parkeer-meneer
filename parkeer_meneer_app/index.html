@@ -157,7 +157,7 @@ body:not(.authenticated){background:#eaf1ee;min-height:100vh;min-height:100dvh}
 #authPanel #authForm input{display:block;width:100%;min-width:0;min-height:52px;padding:13px 15px;border:1px solid var(--pm-line);border-radius:11px;background:var(--pm-surface);color:var(--pm-ink);font-size:16px;transition:border-color .15s,box-shadow .15s}
 #authPanel #authForm input::placeholder{color:#7a918b;opacity:1}
 #authPanel #authForm input:focus{outline:none;border-color:var(--pm-accent);box-shadow:0 0 0 3px #14766720}
-#authPanel .pm-auth-password{position:relative;display:block}
+#authPanel .pm-auth-field{display:grid;gap:8px}#authPanel .pm-auth-password{position:relative;display:block}
 #authPanel #authPassword{padding-right:84px}
 #authPanel #pmPasswordToggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--pm-accent);font-size:12px;font-weight:750;padding:10px 8px;border-radius:6px}
 #authPanel #pmPasswordHint{font-size:11px;color:var(--pm-muted);font-weight:500;line-height:1.4}
@@ -194,7 +194,7 @@ body.dark-mode #authPanel #authSwitch,body.dark-mode #authPanel #pmPasswordToggl
   <form id="authForm">
     <label id="registerNameWrap" class="hidden">Naam<input id="registerName" maxlength="80" autocomplete="name" placeholder="Jouw naam"></label>
     <label>E-mailadres<input id="authEmail" type="email" autocomplete="email" required maxlength="255" placeholder="naam@voorbeeld.nl"></label>
-    <label for="authPassword">Wachtwoord<span class="pm-auth-password"><input id="authPassword" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="Jouw wachtwoord" aria-describedby="pmPasswordHint"><button id="pmPasswordToggle" type="button" aria-controls="authPassword" aria-pressed="false">Tonen</button></span><span id="pmPasswordHint" class="hidden">Gebruik minimaal 12 tekens.</span></label>
+    <div class="pm-auth-field"><label for="authPassword">Wachtwoord</label><div class="pm-auth-password"><input id="authPassword" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="Jouw wachtwoord" aria-describedby="pmPasswordHint"><button id="pmPasswordToggle" type="button" aria-controls="authPassword" aria-pressed="false">Tonen</button></div><span id="pmPasswordHint" class="hidden">Gebruik minimaal 12 tekens.</span></div>
     <button class="btn" type="submit" id="authSubmit">Inloggen</button>
   </form>
   <p id="authStatus" role="status" aria-live="polite"></p>
