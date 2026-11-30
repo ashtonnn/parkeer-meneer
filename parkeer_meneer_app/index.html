@@ -304,8 +304,19 @@ function pmStreetMidpoint(geometries){
   }}
   chains.push({line:chain,length:chain.slice(1).reduce((sum,p,i)=>sum+distance(chain[i],p),0)});
  }
- chains.sort((a,b)=>b.length-a.length);
- const best=chains[0];if(!best||best.length<=0)return null;
+ // A single continuous street uses its halfway point along the road.
+ // Fragmented or parallel OSM ways use the center of the entire returned extent,
+ // rather than the midpoint of whichever individual way happens to be longest.
+ const usable=chains.filter(c=>c.length>0);
+ if(usable.length>1){
+  let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;
+  for(const chain of usable)for(const p of chain.line){
+   west=Math.min(west,p[0]);east=Math.max(east,p[0]);
+   south=Math.min(south,p[1]);north=Math.max(north,p[1]);
+  }
+  return {lat:(south+north)/2,lon:(west+east)/2};
+ }
+ const best=usable[0];if(!best)return null;
  let remaining=best.length/2;
  for(let i=1;i<best.line.length;i++){
   const a=best.line[i-1],b=best.line[i],d=distance(a,b);
@@ -367,7 +378,7 @@ function highlightStreet(street){
  }
  if(!marker)marker=L.marker(center).addTo(map);
  marker.setLatLng(center);
- marker.bindPopup('<b>📍 '+street.name.replace(/[<>&]/g,'')+'</b><br>'+(street.centerSource==='geometry'?'Midden van de gevonden straatlijn':'Geschatte straatlocatie'));
+ marker.bindPopup('<b>📍 '+street.name.replace(/[<>&]/g,'')+'</b><br>'+(street.centerSource==='geometry'?'Midden van de gevonden straatgeometrie':'Geschatte straatlocatie'));
  marker.closePopup();
  map.invalidateSize({pan:false});pmCenterRadius(circle);
  $('previewStatus').textContent=street.centerSource==='geometry'?'Zoekgebied gecentreerd op het midden van '+street.name+'.':'Zoekgebied rond de geschatte locatie van '+street.name+'; straatlijn niet beschikbaar.';
