@@ -326,14 +326,16 @@ async function resolveStreet(q){
   const results=await r.json();
   const local=results.filter(x=>String(x.display_name||'').toLowerCase().includes('rotterdam'));
   const roads=local.filter(x=>(x.category||x.class)==='highway'&&['LineString','MultiLineString'].includes(x.geojson?.type));
-  const named=roads.filter(x=>String(x.name||x.display_name.split(',')[0]).trim().toLowerCase()===key);
-  const match=named[0]||roads[0]||local[0];
-  const geometries=named.length?named.map(x=>x.geojson):roads.length?[roads[0].geojson]:[];
-  const center=pmStreetMidpoint(geometries);
+  const roadName=x=>String(x.name||String(x.display_name||'').split(',')[0]).trim();
+  const named=roads.filter(x=>roadName(x).toLowerCase()===key);
+  const candidate=named[0]||(!e?roads.find(x=>roadName(x).toLowerCase().startsWith(key)):null);
+  const match=candidate||local.find(x=>(x.category||x.class)==='highway'&&roadName(x).toLowerCase()===key);
   if(!match)return e?{...e,centerSource:'fallback'}:null;
+  const geometries=candidate?roads.filter(x=>roadName(x).toLowerCase()===roadName(candidate).toLowerCase()).map(x=>x.geojson):[];
+  const center=pmStreetMidpoint(geometries);
   const point=center||e||{lat:Number(match.lat),lon:Number(match.lon)};
   if(!Number.isFinite(point.lat)||!Number.isFinite(point.lon))return null;
-  const street={name:e?.name||q,lat:point.lat,lon:point.lon,centerSource:center?'geometry':'fallback',geometries};
+  const street={name:e?.name||roadName(match)||q,lat:point.lat,lon:point.lon,centerSource:center?'geometry':'fallback',geometries};
   if(center)pmStreetCache.set(key,street);
   return {...street};
  }catch(err){return e?{...e,centerSource:'fallback'}:null}finally{clearTimeout(t)}
@@ -590,8 +592,8 @@ async function loadBgtForStreet(){
 
 chips();loadDataset();
 // Bind street search independently of account initialization, including early runtime failures.
-document.addEventListener('click',e=>{const chip=e.target.closest('#chips .chip');if(chip){e.preventDefault();e.stopPropagation();clearTimeout(streetTypingTimer);$('query').value=chip.textContent.trim();safePreview(chip.textContent.trim());return}if(e.target.closest('#search')){e.preventDefault();continueToParking();return}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='query'){e.preventDefault();continueToParking()}},true);
+document.addEventListener('click',e=>{const chip=e.target.closest('#chips .chip');if(chip){e.preventDefault();e.stopPropagation();clearTimeout(streetTypingTimer);$('query').value=chip.textContent.trim();safePreview(chip.textContent.trim());return}if(e.target.closest('#search')){e.preventDefault();e.stopPropagation();continueToParking();return}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='query'){e.preventDefault();e.stopPropagation();continueToParking()}},true);
 let streetTypingTimer=null,streetPreviewRequest=0;
 $('query').addEventListener('input',()=>{const q=$('query').value.trim();clearTimeout(streetTypingTimer);++pmStreetRequest;$('mapContinue').disabled=true;if(q.length<3)return;streetTypingTimer=setTimeout(()=>safePreview(q),900)});
 async function continueToParking(){clearTimeout(streetTypingTimer);const q=$('query').value.trim();if(!q)return;$('previewStatus').textContent='Parkeerplaatsen laden voor '+q+'…';await search(q)}
