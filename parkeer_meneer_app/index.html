@@ -384,6 +384,62 @@ function updateSearchRadius(){
  if(circle){circle.setRadius(radius);pmCenterRadius(circle);circle.setPopupContent('Zoekgebied: '+radius+' meter rondom '+preview.name+'. Dit is een zoekradius, geen officiële wijkgrens.');}
 }
 $('searchRadius').addEventListener('input',updateSearchRadius);
+function pmStreetDisplayLines(geometries){
+ const lines=[],seen=new Set(),scale=111320;
+ const vector=(a,b)=>[(b[0]-a[0])*scale*Math.cos((a[1]+b[1])*Math.PI/360),(b[1]-a[1])*scale];
+ const length=v=>Math.hypot(...v);
+ const distance=(a,b)=>length(vector(a,b));
+ const alignment=(a,b)=>{const d=length(a)*length(b);return d?(a[0]*b[0]+a[1]*b[1])/d:0};
+ for(const g of geometries||[]){
+  if(!g||!['LineString','MultiLineString'].includes(g.type))continue;
+  for(const raw of (g.type==='LineString'?[g.coordinates]:g.coordinates)||[]){
+   if(!Array.isArray(raw)||raw.length<2||!raw.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])))continue;
+   const line=raw.map(p=>p.slice(0,2)).filter((p,i,a)=>i===0||distance(a[i-1],p)>.05);
+   if(line.length<2)continue;
+   const a=JSON.stringify(line),b=JSON.stringify([...line].reverse()),key=a<b?a:b;
+   if(!seen.has(key)){seen.add(key);lines.push(line)}
+  }
+ }
+ // Join road ways at shared endpoints, without changing their actual geometry.
+ const chains=[];
+ while(lines.length){
+  let chain=lines.shift(),changed=true;
+  while(changed){
+   changed=false;
+   for(let i=0;i<lines.length;i++){
+    const line=lines[i],a=chain[0],b=chain.at(-1),c=line[0],d=line.at(-1);
+    if(distance(b,c)<=.5)chain=chain.concat(line.slice(1));
+    else if(distance(b,d)<=.5)chain=chain.concat([...line].reverse().slice(1));
+    else if(distance(a,d)<=.5)chain=line.slice(0,-1).concat(chain);
+    else if(distance(a,c)<=.5)chain=[...line].reverse().slice(0,-1).concat(chain);
+    else continue;
+    lines.splice(i,1);changed=true;break;
+   }
+  }
+  chains.push(chain);
+ }
+ // Only show plausible short missing links as dashed estimates, never as measured road.
+ const ends=chains.flatMap((line,i)=>[
+  {i,p:line[0],out:vector(line[1],line[0]),id:i*2},
+  {i,p:line.at(-1),out:vector(line.at(-2),line.at(-1)),id:i*2+1}
+ ]);
+ const candidates=[];
+ for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++){
+  const a=ends[i],b=ends[j];if(a.i===b.i)continue;
+  const gap=vector(a.p,b.p),d=length(gap);
+  if(d<=.5||d>350||alignment(a.out,gap)<.55||alignment(b.out,[-gap[0],-gap[1]])<.55)continue;
+  candidates.push({a,b,d});
+ }
+ candidates.sort((a,b)=>a.d-b.d);
+ const used=new Set(),gaps=[];
+ const parent=chains.map((_,i)=>i);
+ const root=i=>{while(parent[i]!==i)i=parent[i];return i};
+ for(const {a,b} of candidates){
+  if(used.has(a.id)||used.has(b.id)||root(a.i)===root(b.i))continue;
+  used.add(a.id);used.add(b.id);parent[root(a.i)]=root(b.i);gaps.push([a.p,b.p]);
+ }
+ return {chains,gaps};
+}
 function highlightStreet(street){
  if(!map||!window.L)return;
  if(streetHighlight){map.removeLayer(streetHighlight);streetHighlight=null}
@@ -391,9 +447,13 @@ function highlightStreet(street){
  const group=L.layerGroup().addTo(map);streetHighlight=group;
  const circle=L.circle(center,{radius:radiusMeters,color:'#075cb4',weight:4,fillColor:'#3b82f6',fillOpacity:.16}).addTo(group);
  circle.bindPopup('Zoekgebied: '+radiusMeters+' meter rondom '+street.name+'. Dit is een zoekradius, geen officiële wijkgrens.');
- for(const geometry of street.geometries||[]){
-  L.geoJSON(geometry,{style:{color:'#ffffff',weight:6,opacity:.9,lineCap:'round',lineJoin:'round'},interactive:false}).addTo(group);
-  L.geoJSON(geometry,{style:{color:'#0057d9',weight:3.5,opacity:1,lineCap:'round',lineJoin:'round'},interactive:false}).addTo(group);
+ const display=pmStreetDisplayLines(street.geometries);
+ const latLngs=line=>line.map(p=>[p[1],p[0]]);
+ for(const line of display.chains){
+  L.polyline(latLngs(line),{color:'#1683ff',weight:4,opacity:1,lineCap:'butt',lineJoin:'round',interactive:false}).addTo(group);
+ }
+ for(const gap of display.gaps){
+  L.polyline(latLngs(gap),{color:'#1683ff',weight:3,opacity:.8,dashArray:'6 5',lineCap:'butt',interactive:false}).addTo(group);
  }
  if(!marker)marker=L.marker(center).addTo(map);
  marker.setIcon(L.divIcon({className:'pm-street-center',html:'<svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 35C12 30 2 21 2 14a13 13 0 0 1 26 0c0 7-10 16-13 21Z" fill="#d92e62" stroke="white" stroke-width="2"/><circle cx="15" cy="14" r="4" fill="white"/></svg>',iconSize:[30,38],iconAnchor:[15,35]}));
@@ -402,6 +462,7 @@ function highlightStreet(street){
  marker.closePopup();
  map.invalidateSize({pan:false});pmCenterRadius(circle);
  $('previewStatus').textContent=street.centerSource==='full_geometry'?'Zoekgebied gecentreerd op '+street.name+' (OSM-straatgeometrie).':street.centerSource==='geometry'?'Zoekgebied rond '+street.name+'; alleen een deel van de straatgeometrie is beschikbaar.':'Zoekgebied rond de geschatte locatie van '+street.name+'; straatlijn niet beschikbaar.';
+ if(display.gaps.length)$('previewStatus').textContent+=' Gestippelde delen zijn geschatte verbindingen.';
 }
 async function previewStreet(q){
  q=q.trim();if(!q)return;
