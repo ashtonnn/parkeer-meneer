@@ -703,7 +703,7 @@ function renderDatasetMap(){
       activeZoneIndex=i;activeZoneCount=displayFeatures.length;selected=null;render();
       layer.closePopup();
       const scene=$('streetScene');
-      if(scene){scene.scrollIntoView({behavior:'smooth',block:'start'});scene.style.outline='3px solid #087968';scene.style.outlineOffset='4px';setTimeout(()=>{scene.style.outline='';scene.style.outlineOffset='';},2500);}
+      if(scene){if(matchMedia('(max-width: 700px)').matches){requestAnimationFrame(()=>requestAnimationFrame(()=>{const rect=scene.getBoundingClientRect(),header=document.querySelector('header'),top=Math.max(0,header?.getBoundingClientRect().bottom||0),height=window.visualViewport?.height||innerHeight;const target=rect.top+window.scrollY-top-Math.max(8,(height-top-rect.height)/2);window.scrollTo({top:Math.max(0,target),behavior:'smooth'});}));}else{scene.scrollIntoView({behavior:'smooth',block:'start'});}scene.style.outline='3px solid #087968';scene.style.outlineOffset='4px';setTimeout(()=>{scene.style.outline='';scene.style.outlineOffset='';},2500);}
       $('detail').textContent='Kaartgebied '+(i+1)+': kies een groen vak uit dit gebied. Vakken uit andere gebieden zijn lichtgroen en blijven selecteerbaar. De navigatie gebruikt het bijbehorende kaartgebied (simulatie).';
    });
    if(v.free===0&&!accessible){button.disabled=true;button.textContent='Geen vrije plaatsen (demo)';button.style.opacity='.6';}
