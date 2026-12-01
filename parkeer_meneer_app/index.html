@@ -825,4 +825,16 @@ let pending=false;document.addEventListener('pointermove',e=>{if(!enabled()||pen
 <script>
 (()=>{const by=id=>document.getElementById(id),b=document.createElement('button');b.id='pmFloatingBack';b.type='button';b.className='btn secondary';b.textContent='← Terug';b.hidden=true;document.body.append(b);const desktop=matchMedia('(min-width:1024px)');let target=null;function sync(){const visible=e=>e&&e.getClientRects().length&&!e.closest('.hidden');target=visible(by('routeScreen'))?by('routeBack'):visible(by('streetScreen'))?by('back'):null;const header=document.querySelector('header');const top=Math.max(12,(header?.getBoundingClientRect().bottom||0)+12);b.style.top=top+'px';const tour=by('pmTour');const modal=[...document.querySelectorAll('[aria-modal="true"]')].some(e=>visible(e)&&getComputedStyle(e).visibility!=='hidden');b.hidden=!(desktop.matches&&document.body.classList.contains('authenticated')&&target&&target.getBoundingClientRect().bottom<=top&&!(tour&&!tour.hidden)&&!modal);if(target)b.setAttribute('aria-label',target.textContent.trim())}b.onclick=()=>{if(target){target.click();window.scrollTo({top:0,left:0,behavior:'auto'});sync()}};addEventListener('scroll',sync,{passive:true});addEventListener('resize',sync);desktop.addEventListener('change',sync);const observer=new MutationObserver(sync);[document.body,by('streetScreen'),by('routeScreen'),by('pmTour'),...document.querySelectorAll('[aria-modal="true"]')].filter(Boolean).forEach(e=>observer.observe(e,{attributes:true,attributeFilter:['class','hidden','style']}));sync()})();
 </script>
+<style id="pmMobileTransitionBubble">
+@media(max-width:600px){
+#transition .mascot-stage{width:min(94vw,370px);padding-top:82px;box-sizing:border-box;transform-origin:50% 60%}
+#transition .bubble{left:50%!important;top:8px!important;transform:translateX(-50%)!important;max-width:calc(100% - 32px);padding:12px 22px!important;white-space:nowrap;animation:pmMobileBubblePop .4s 1.15s both}
+#transition .bubble::before{left:calc(50% + 10px)!important;bottom:-12px!important}
+#transition .bubble::after{left:calc(50% + 5px)!important;bottom:-23px!important}
+#transition .officer-face{height:min(290px,48dvh)}
+#transition .approach-car{max-height:100%;height:auto}
+}
+@keyframes pmMobileBubblePop{from{opacity:0;scale:.8}to{opacity:1;scale:1}}
+@media(max-width:600px) and (prefers-reduced-motion:reduce){#transition .bubble{animation:none!important}}
+</style>
 </body></html>
