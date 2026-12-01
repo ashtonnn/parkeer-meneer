@@ -176,6 +176,17 @@ body.dark-mode #authPanel #authSwitch,body.dark-mode #authPanel #pmPasswordToggl
 
 #authPanel .pm-auth-slogan{font-size:clamp(14px,1.5vw,18px);font-weight:750;color:#d4f4e8;line-height:1.4}
 body.authenticated header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;padding-inline:18px;height:auto;min-height:77px}body.authenticated header>.brand{grid-column:2;grid-row:1;justify-self:center}body.authenticated header>#themeToggle{grid-column:1;grid-row:1;justify-self:start}body.authenticated header>.pm-header-user{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:10px;min-width:0;max-width:100%}body.authenticated header>#authOpen{grid-column:3;grid-row:1;justify-self:end}.pm-header-user #welcome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.pm-header-user #accountSlot{flex:none;margin-left:0}body.dark-mode .pm-header-user #welcome{color:#b9e8d8}@media(max-width:800px){body.authenticated header>.pm-header-user{flex-direction:column;align-items:flex-end;gap:4px}.pm-header-user #welcome{font-size:11px;max-width:100%}}@media(max-width:560px){body.authenticated header{padding:8px;gap:5px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}body.authenticated header>.brand{gap:5px;font-size:13px}body.authenticated header>.brand .logo{width:30px;height:30px;font-size:19px}body.authenticated header>.brand .tag{font-size:8px;letter-spacing:.3px}body.authenticated header>#themeToggle{white-space:normal;font-size:10px;padding:6px;max-width:100%}.pm-header-user .btn{font-size:10px;padding:6px!important}.pm-header-user #welcome{font-size:10px}}
+</style><style>
+#transition .pmDriverHead{transform-box:fill-box;transform-origin:50% 85%}
+#transition.active .pmDriverHead{animation:pmDriverLook 2.1s ease-in-out both}
+#transition.active .pmDriverPupil{animation:pmDriverEyes 2.1s ease-in-out both}
+#transition.active .pmDriverEyes ellipse:nth-child(2),#transition.active .pmDriverEyes circle:nth-child(4){transform-box:fill-box;transform-origin:center;animation:pmDriverWink 2.1s ease-in-out both}
+@keyframes pmDriverLook{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}50%{transform:rotate(5deg)}}
+@keyframes pmDriverEyes{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,0)}50%{transform:translate(3px,0)}}
+@keyframes pmDriverWink{0%,65%,83%,100%{transform:scaleY(1)}73%,77%{transform:scaleY(.08)}}
+#transition .bubble{width:max-content;max-width:min(220px,65vw);white-space:normal;text-align:center;color:#143f4c;font-size:19px!important}
+@media(max-width:600px){#transition .bubble{left:50%!important;top:-24%!important;transform:translateX(-50%)!important;font-size:16px!important}}
+@media(prefers-reduced-motion:reduce){#transition.active .pmDriverHead,#transition.active .pmDriverPupil,#transition.active .pmDriverEyes ellipse,#transition.active .pmDriverEyes circle{animation:none!important}}
 </style></head>
 <body><div id="authPanel" class="auth-panel" aria-label="Parkeer Meneer account">
 <section class="pm-auth-story" aria-label="Over Parkeer Meneer">
@@ -223,14 +234,14 @@ body.authenticated header{display:grid;grid-template-columns:minmax(0,1fr) auto 
 <ellipse cx="170" cy="229" rx="135" ry="13" fill="#062c29" opacity=".35"/>
 <path d="M85 135 L106 75 Q112 57 136 57 H204 Q228 57 234 75 L255 135 Z" fill="#143f4c" stroke="#d9f6ed" stroke-width="5"/>
 <path d="M109 128 L126 81 Q129 75 142 75 H198 Q211 75 214 81 L231 128 Z" fill="#a6dbe3"/>
-<circle cx="170" cy="98" r="21" fill="#f2b68b"/><path d="M148 91 Q150 63 170 65 Q194 65 193 91 Z" fill="#223b48"/>
+<g transform="translate(137 62) scale(.55)"><g class="pmDriverHead"><path d="M22 111Q24 83 60 83T98 111" fill="#f4f7f5" stroke="#223b48" stroke-width="4"/><circle cx="60" cy="61" r="35" fill="#f2b68b" stroke="#223b48" stroke-width="4"/><path d="M24 43Q24 9 60 9T96 43Z" fill="#223b48"/><path d="M24 43H96L85 49H35Z" fill="#143f4c"/><circle cx="60" cy="26" r="9" fill="#15a57e"/><text x="60" y="30" text-anchor="middle" fill="white" font-size="12" font-weight="bold">P</text><g class="pmDriverEyes"><ellipse cx="46" cy="60" rx="10" ry="12" fill="white"/><ellipse cx="74" cy="60" rx="10" ry="12" fill="white"/><circle class="pmDriverPupil" cx="46" cy="60" r="5" fill="#223b48"/><circle class="pmDriverPupil" cx="74" cy="60" r="5" fill="#223b48"/></g><path d="M48 78Q60 88 72 78" fill="none" stroke="#753e37" stroke-width="3" stroke-linecap="round"/></g></g>
 <path d="M148 120 Q152 108 170 108 Q188 108 192 120 L200 132 H140 Z" fill="#f4f7f5"/>
 <circle cx="170" cy="139" r="22" fill="none" stroke="#203e47" stroke-width="8"/>
 <path d="M57 137 Q66 121 90 121 H250 Q274 121 283 137 L302 185 Q307 204 289 210 H51 Q33 204 38 185 Z" fill="#15a57e" stroke="#d8f4e9" stroke-width="5"/>
 <path d="M70 166 H270" stroke="#0a695a" stroke-width="5"/><rect x="59" y="173" width="55" height="22" rx="8" fill="#f7f6cf"/><rect x="226" y="173" width="55" height="22" rx="8" fill="#f7f6cf"/>
 <rect x="130" y="183" width="80" height="18" rx="6" fill="#ecf7f5"/><text x="170" y="196" font-size="11" font-weight="bold" fill="#176a5c" text-anchor="middle">PARK 010</text>
 <rect x="50" y="205" width="51" height="20" rx="7" fill="#203640"/><rect x="239" y="205" width="51" height="20" rx="7" fill="#203640"/>
-</svg><span class="wink-spark" aria-hidden="true">✦</span></div><div class="bubble">Let's park! 🚗</div></div></div>
+</svg><span class="wink-spark" aria-hidden="true">✦</span></div><div class="bubble">Parkeren hoeft geen hobby te zijn.</div></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=id=>document.getElementById(id);
