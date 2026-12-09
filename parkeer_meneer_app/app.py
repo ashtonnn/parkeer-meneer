@@ -407,8 +407,16 @@ def school_bgt():
     except (TypeError, ValueError):
         return jsonify(error="Ongeldige coördinaten"),400
     # Small bbox limits work and response size; numbers represent WGS84 longitude/latitude.
-    box=[round(lon-.0015,6),round(lat-.0010,6),round(lon+.0015,6),round(lat+.0010,6)]
-    key=(round(lat,4),round(lon,4))
+    import math
+    try:
+        radius=float(request.args.get("radius",150))
+        if not math.isfinite(radius) or not 25 <= radius <= 2000: raise ValueError()
+    except (ValueError,TypeError):
+        return jsonify(error="Radius moet tussen 25 en 2000 meter liggen"),400
+    dy=radius/111320
+    dx=dy/math.cos(math.radians(lat))
+    box=[round(lon-dx,6),round(lat-dy,6),round(lon+dx,6),round(lat+dy,6)]
+    key=(round(lat,4),round(lon,4),radius)
     now=time.monotonic()
     with _bgt_lock:
         entry=_bgt_cache.get(key)
