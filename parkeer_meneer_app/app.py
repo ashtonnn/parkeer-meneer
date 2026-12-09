@@ -439,10 +439,14 @@ def school_bgt():
                 if not nxt: break
                 url=urljoin(response.url,nxt)
                 if urlparse(url).netloc!=urlparse(_BGT_ITEMS).netloc: break
-                rr=requests.get(url,headers={"Accept":"application/geo+json"},timeout=5)
-                rr.raise_for_status()
-                page=rr.json()
-                data["features"].extend(page.get("features",[]))
+                try:
+                    rr=requests.get(url,headers={"Accept":"application/geo+json"},timeout=4)
+                    rr.raise_for_status()
+                    page=rr.json()
+                    data["features"].extend(page.get("features",[]))
+                except (requests.RequestException,ValueError,TypeError) as exc:
+                    app.logger.warning("BGT partial pagination: %s",exc)
+                    break
         if not isinstance(data,dict) or not isinstance(data.get("features"),list):
             raise ValueError("Geen GeoJSON FeatureCollection ontvangen")
         features=[]
@@ -516,8 +520,18 @@ def street_geometry():
     # Exact name, bounded around the geocoded street. JSON escaping prevents query injection.
     query='[out:json][timeout:7];way["highway"]["name"='+json.dumps(name,ensure_ascii=False)+'](around:5000,'+str(lat)+','+str(lon)+');out geom;'
     try:
-        response=requests.post("https://overpass-api.de/api/interpreter",data={"data":query},headers=HEADERS,timeout=(3,8))
-        response.raise_for_status()
+        response=None
+        for endpoint in ("https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"):
+            try:
+                candidate=requests.get(endpoint,params={"data":query},headers=HEADERS,timeout=(3,6))
+                candidate.raise_for_status()
+                if candidate.json().get("remark"): continue
+                response=candidate
+                break
+            except (requests.RequestException,ValueError):
+                continue
+        if response is None:
+            raise ValueError("Alle Overpass-bronnen onbereikbaar")
         if len(response.content)>2500000:
             raise ValueError("Straatgeometrie te groot")
         data=response.json()
