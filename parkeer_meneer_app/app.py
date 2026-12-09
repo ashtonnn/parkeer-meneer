@@ -358,6 +358,7 @@ def parking():
                  "sample_limited":True,"note":"Echte gemeentelijke objectlocaties; geen live vrij/bezetmetingen."}
         ttl=900
     except (requests.RequestException,ValueError,ET.ParseError) as exc:
+        app.logger.warning("WFS parking: %s",exc)
         payload={"mode":"unavailable","features":[],"feature_count":0,
                  "message":str(exc)[:180],"occupancy":"not_available",
                  "source":"Rotterdam parking WFS","source_url":WFS,
@@ -380,10 +381,11 @@ def nearby_garages():
     query=f'[out:json][timeout:8];(nwr["amenity"="parking"]["parking"="multi-storey"](around:4500,{lat},{lon});nwr["amenity"="parking"]["parking"="underground"](around:4500,{lat},{lon}););out center 50;'
     for url in ("https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"):
         try:
-            res=requests.post(url,data={"data":query},timeout=7)
+            res=requests.get(url,params={"data":query},headers=HEADERS,timeout=7)
             res.raise_for_status()
             return jsonify(elements=res.json().get("elements",[]))
-        except (requests.RequestException,ValueError):
+        except (requests.RequestException,ValueError) as exc:
+            app.logger.warning("OSM garage endpoint %s: %s",url,exc)
             continue
     return jsonify(error="Kaartdienst tijdelijk niet bereikbaar",elements=[]),503
 
