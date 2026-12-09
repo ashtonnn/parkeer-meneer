@@ -677,7 +677,13 @@ function renderDatasetMap(){
  if(!chosen||!window.L)return;
  if(!datasetMap){datasetMap=L.map('datasetMap',{scrollWheelZoom:false,maxZoom:20}).setView([chosen.lat,chosen.lon],18);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:20,attribution:'© OpenStreetMap'}).addTo(datasetMap);}
  if(datasetLayer)datasetMap.removeLayer(datasetLayer);
- const parking=(bgtGeoJson?.features||[]).filter(f=>String(f.properties?.functie||'').toLowerCase().includes('parkeer'));
+ const allParking=(bgtGeoJson?.features||[]).filter(f=>String(f.properties?.functie||'').toLowerCase().includes('parkeer'));
+ const lines=(chosen.geometries||[]).flatMap(g=>g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[]);
+ const scale=111320*Math.cos(chosen.lat*Math.PI/180);
+ function distanceToStreet(p){let best=Infinity;for(const line of lines)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],x=(p.lng-a[0])*scale,y=(p.lat-a[1])*111320,dx=(b[0]-a[0])*scale,dy=(b[1]-a[1])*111320,t=Math.max(0,Math.min(1,(x*dx+y*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(x-t*dx,y-t*dy));}return best;}
+ const parking=lines.length?allParking.filter(f=>distanceToStreet(L.geoJSON(f).getBounds().getCenter())<=35):allParking;
+ if(datasetMap._pmStreet!==chosen.name){datasetMap._pmStreet=chosen.name;datasetMap.setView([chosen.lat,chosen.lon],18);}
+
  const items=stateAt(hour,minute);
  activeZoneCount=parking.length;zoneNavigationPoints=[];
  datasetLayer=L.featureGroup().addTo(datasetMap);
@@ -690,10 +696,10 @@ function renderDatasetMap(){
  title.textContent='BGT-parkeervlak '+(i+1);note.textContent=bays.length?(free?'Gesimuleerde beschikbaarheid: mogelijk ruimte':'Gesimuleerde beschikbaarheid: druk')+' · werkelijke bezetting onbekend':'Geen simulatie voor dit vlak';
  link.textContent='Navigeer naar parkeergebied';link.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(center.lat+','+center.lng);link.target='_blank';link.rel='noopener noreferrer';p.append(title,note,link);
  shape.bindPopup(p);shape.on('click',()=>datasetMap.fitBounds(shape.getBounds(),{maxZoom:20,padding:[45,45]}));
- L.circleMarker(center,{radius:9,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).on('click',()=>shape.openPopup(center)).addTo(datasetLayer);
+
  });
- if(parking.length&&datasetLayer.getBounds().isValid()&&datasetMap.getZoom()<18)datasetMap.fitBounds(datasetLayer.getBounds(),{maxZoom:19,padding:[25,25]});
- $('datasetMapStatus').textContent=parking.length?'Echte BGT-parkeervlakken op de kaart. Tik op een vlak of stip. Vlakken groen/rood = simulatie op echte BGT-geometrie, geen live bezetting.':'Geen BGT-parkeervlakken ontvangen. Er worden geen fictieve locaties op deze kaart getoond.';
+ if(lines.length&&datasetMap._pmGeometry!==chosen.geometries){datasetMap._pmGeometry=chosen.geometries;const bounds=L.latLngBounds(lines.flatMap(line=>line.map(p=>[p[1],p[0]])));if(bounds.isValid())datasetMap.fitBounds(bounds,{maxZoom:19,padding:[25,25]});}
+ $('datasetMapStatus').textContent=parking.length?(lines.length?parking.length+' BGT-parkeervlakken binnen 35 meter van de straatgeometrie. ':'Straatgeometrie ontbreekt; alleen BGT-vlakken in de omgeving. ')+'Groen/rood = simulatie, geen live bezetting.':(lines.length?'Geen BGT-parkeervlakken binnen 35 meter van de bekende straatgeometrie gevonden.':'Straatgeometrie niet beschikbaar; parkeervlakken kunnen niet aan de straat worden gekoppeld.');
  planBMarkers();setTimeout(()=>datasetMap.invalidateSize(),150);
 }
 let bgtGeoJson=null,bgtParkingSurfaceCount=0,bgtRequest=0;
