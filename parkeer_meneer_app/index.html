@@ -703,7 +703,7 @@ async function loadBgtForStreet(){
   bgtGeoJson=null;bgtParkingSurfaceCount=0;
   $('bgtEvidence').textContent='BGT-wegdelen rond '+chosen.name+': ophalen…';
   try{
-    const url='/api/school/bgt?lat='+encodeURIComponent(chosen.lat)+'&lon='+encodeURIComponent(chosen.lon);
+    const url='/api/school/bgt?'+new URLSearchParams({lat:chosen.lat,lon:chosen.lon,radius:Number($('searchRadius')?.value)||150});
     const response=await fetch(url,{cache:'no-store'});
     const result=await response.json();
     if(requestId!==bgtRequest)return;
