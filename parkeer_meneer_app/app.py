@@ -431,12 +431,24 @@ def school_bgt():
         if len(response.content)>6500000:
             raise ValueError("BGT-antwoord te groot")
         data=response.json()
+        if isinstance(data,dict) and isinstance(data.get("features"),list):
+            from urllib.parse import urljoin, urlparse
+            page=data
+            for _ in range(9):
+                nxt=next((x.get("href") for x in page.get("links",[]) if x.get("rel")=="next"),None)
+                if not nxt: break
+                url=urljoin(response.url,nxt)
+                if urlparse(url).netloc!=urlparse(_BGT_ITEMS).netloc: break
+                rr=requests.get(url,headers={"Accept":"application/geo+json"},timeout=5)
+                rr.raise_for_status()
+                page=rr.json()
+                data["features"].extend(page.get("features",[]))
         if not isinstance(data,dict) or not isinstance(data.get("features"),list):
             raise ValueError("Geen GeoJSON FeatureCollection ontvangen")
         features=[]
         sample_count=0
         parking_surfaces=0
-        for item in data["features"][:150]:
+        for item in data["features"]:
             if not isinstance(item,dict):
                 continue
             geo=item.get("geometry") or {}
@@ -452,7 +464,7 @@ def school_bgt():
                           and isinstance(value,str)), "Onbekend")
             if "parkeer" in function.lower():
                 parking_surfaces+=1
-            if len(features)<150:
+            if "parkeer" in function.lower():
                 features.append({"type":"Feature","id":str(item.get("id",""))[:120],
                                  "properties":{"functie":function[:100]},
                                  "geometry":geo})
