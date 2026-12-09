@@ -653,6 +653,26 @@ async function loadDataset(){
 let datasetMap=null,datasetLayer=null,activeZoneIndex=null,activeZoneCount=0,zoneNavigationPoints=[];
 function zoneDestinationForBay(bayId){if(!zoneNavigationPoints.length)return null;const index=activeZoneCount>0?(bayId-1)%activeZoneCount:(bayId-1)%zoneNavigationPoints.length;return zoneNavigationPoints[index]||null;}
 function setParkingNavigationLinks(point){if(!point)return;const dest=encodeURIComponent(point.lat+','+point.lon);$('routeGoogle').href='https://www.google.com/maps/dir/?api=1&destination='+dest+'&travelmode=driving';$('routeWaze').href='https://waze.com/ul?ll='+dest+'&navigate=yes';$('routeApple').href='https://maps.apple.com/?daddr='+dest+'&dirflg=d';}
+let planBLayer=null,planBKey='',planBToken=0;
+async function planBMarkers(){
+ if(!datasetMap||!chosen)return;
+ const key=chosen.lat+','+chosen.lon;
+ if(key===planBKey)return;
+ planBKey=key;const token=++planBToken;
+ if(planBLayer)datasetMap.removeLayer(planBLayer);
+ const layer=L.layerGroup().addTo(datasetMap);planBLayer=layer;
+ function marker(lat,lon,name,source,garage){
+ if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+ const p=document.createElement('div'),n=document.createElement('strong'),s=document.createElement('p'),a=document.createElement('a');
+ n.textContent=name;s.textContent=source+' · bezetting onbekend';a.textContent='Bekijk locatie / navigatie';a.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(lat+','+lon);a.target='_blank';a.rel='noopener noreferrer';p.append(n,s,a);
+ const m=garage?L.marker([lat,lon],{icon:L.divIcon({className:'pm-garage-marker',html:'<span style="display:block;background:#174b91;color:white;border:2px solid white;border-radius:7px;text-align:center;font:bold 18px/26px sans-serif">P</span>',iconSize:[30,30]})}):L.circleMarker([lat,lon],{radius:6,color:'#075b58',fillColor:'#fff',fillOpacity:1,weight:3});m.bindPopup(p).addTo(layer);
+ }
+ const lat=chosen.lat,lon=chosen.lon;
+ await Promise.allSettled([
+ fetch('/api/parking').then(r=>r.json()).then(d=>{if(token!==planBToken||d.mode!=='live')return;for(const o of d.features||[])if(Math.hypot((o.lat-lat)*111,(o.lon-lon)*69)<1.5)marker(o.lat,o.lon,o.name,'Gemeente Rotterdam WFS',false);}),
+ fetch('/api/nearby-garages?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)).then(r=>r.json()).then(d=>{if(token!==planBToken)return;for(const g of d.elements||[])marker(Number(g.lat??g.center?.lat),Number(g.lon??g.center?.lon),g.tags?.name||'Parkeergarage','OpenStreetMap',true);})
+ ]);
+}
 function renderDatasetMap(){
  if(!chosen||!window.L)return;
  if(!datasetMap){datasetMap=L.map('datasetMap',{scrollWheelZoom:false}).setView([chosen.lat,chosen.lon],17);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(datasetMap);}
@@ -715,6 +735,7 @@ function renderDatasetMap(){
  }).addTo(datasetMap);
 
  $('datasetMapStatus').textContent=fallback?'Geen BGT-parkeervlakken gevonden. De zes markeringen liggen ter illustratie langs de gekozen straat: geen echte parkeerlocaties. Groen = vrij, rood = bezet, blauw = toegankelijk (allemaal demo).':'BGT-parkeergebieden met gesimuleerde bezetting (geen live meting). Tik op een gekleurd gebied.';
+ planBMarkers();
  setTimeout(()=>datasetMap.invalidateSize(),150);
 }
 let bgtGeoJson=null,bgtParkingSurfaceCount=0,bgtRequest=0;
