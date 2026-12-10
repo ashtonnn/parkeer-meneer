@@ -565,19 +565,28 @@ function pmStreetDisplayLines(geometries){
 function highlightStreet(street){
  if(!map||!window.L)return;
  if(streetHighlight){map.removeLayer(streetHighlight);streetHighlight=null}
- const radiusMeters=Number($('searchRadius')?.value)||1500,center=[street.lat,street.lon];
+ const center=[street.lat,street.lon];
  const group=L.layerGroup().addTo(map);streetHighlight=group;
- const circle=L.circle(center,{radius:radiusMeters,color:'#1769c2',weight:2,opacity:.85,fillColor:'#3288ed',fillOpacity:.15,interactive:false,className:'pm-waypoint-zone'}).addTo(group);
  const display=pmStreetDisplayLines(street.geometries);
- const zoneLabel=L.marker(center,{interactive:false,keyboard:false,zIndexOffset:600,icon:L.divIcon({className:'pm-zone-label',html:'<span>PARKEERZOEKGEBIED</span>',iconSize:[160,28],iconAnchor:[80,-12]})}).addTo(group);
+ const zonePoints=[];
+ // A narrow visual corridor follows the actual street, not a circular search radius.
+ for(const line of display.chains){
+  const pts=line.map(p=>L.latLng(p[1],p[0]));zonePoints.push(...pts);
+  L.polyline(pts,{color:'#1769c2',weight:34,opacity:.30,lineCap:'round',lineJoin:'round',interactive:false,className:'pm-waypoint-zone'}).addTo(group);
+  L.polyline(pts,{color:'#79baff',weight:28,opacity:.35,lineCap:'round',lineJoin:'round',interactive:false}).addTo(group);
+ }
+ for(const gap of display.gaps){
+  L.polyline(gap.map(p=>[p[1],p[0]]),{color:'#1769c2',weight:2,opacity:.65,dashArray:'5 7',interactive:false}).addTo(group);
+ }
+ const zoneLabel=L.marker(center,{interactive:false,keyboard:false,zIndexOffset:600,icon:L.divIcon({className:'pm-zone-label',html:'<span>GESELECTEERDE STRAAT</span>',iconSize:[160,28],iconAnchor:[80,-12]})}).addTo(group);
  if(!marker)marker=L.marker(center).addTo(map);
  marker.setIcon(L.divIcon({className:'pm-street-center',html:'<svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 35C12 30 2 21 2 14a13 13 0 0 1 26 0c0 7-10 16-13 21Z" fill="#d92e62" stroke="white" stroke-width="2"/><circle cx="15" cy="14" r="4" fill="white"/></svg>',iconSize:[30,38],iconAnchor:[15,35]}));
  marker.setLatLng(center);
  marker.bindPopup('<b>📍 '+street.name.replace(/[<>&]/g,'')+'</b><br>'+(street.centerSource==='full_geometry'?'Midden van de opgehaalde straatgeometrie':street.centerSource==='geometry'?'Midden van beschikbare straatdelen':'Geschatte straatlocatie'));
  marker.closePopup();
- map.invalidateSize({pan:false});pmCenterRadius(circle);
+ map.invalidateSize({pan:false});map.stop();if(zonePoints.length>1){map.fitBounds(L.latLngBounds(zonePoints).extend(center),{padding:[45,45],maxZoom:17,animate:false});}else{map.setView(center,16,{animate:false});}
  $('previewStatus').textContent=street.centerSource==='full_geometry'?'Zoekgebied gecentreerd op '+street.name+' (OSM-straatgeometrie).':street.centerSource==='geometry'?'Zoekgebied rond '+street.name+'; alleen een deel van de straatgeometrie is beschikbaar.':'Zoekgebied rond de geschatte locatie van '+street.name+'; straatlijn niet beschikbaar.';
- $('previewStatus').textContent='Geselecteerd parkeerzoekgebied rond '+street.name+'. Beschikbaarheid wordt gesimuleerd; geen garantie op een vrije plek.';
+ $('previewStatus').textContent='Geselecteerde straat: '+street.name+'. De kleur markeert de straat, niet een loopafstand of garantie op beschikbare parkeerplaatsen.';
 }
 async function previewStreet(q){
  q=q.trim();if(!q)return;
