@@ -654,7 +654,7 @@ let datasetMap=null,datasetLayer=null,activeZoneIndex=null,activeZoneCount=0,zon
 function zoneDestinationForBay(bayId){if(!zoneNavigationPoints.length)return null;const index=activeZoneCount>0?(bayId-1)%activeZoneCount:(bayId-1)%zoneNavigationPoints.length;return zoneNavigationPoints[index]||null;}
 function setParkingNavigationLinks(point){if(!point)return;const dest=encodeURIComponent(point.lat+','+point.lon);$('routeGoogle').href='https://www.google.com/maps/dir/?api=1&destination='+dest+'&travelmode=driving';$('routeWaze').href='https://waze.com/ul?ll='+dest+'&navigate=yes';$('routeApple').href='https://maps.apple.com/?daddr='+dest+'&dirflg=d';}
 let planBLayer=null,planBKey='',planBToken=0;
-async async function planBMarkers(){
+async function planBMarkers(){
  if(!datasetMap||!chosen)return;
  const key=chosen.lat+','+chosen.lon;
  if(key===planBKey)return;
