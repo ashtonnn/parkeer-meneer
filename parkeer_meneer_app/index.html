@@ -570,12 +570,28 @@ function highlightStreet(street){
  const display=pmStreetDisplayLines(street.geometries);
  const zonePoints=[];
  // A narrow visual corridor follows the actual street, not a circular search radius.
- for(const line of display.chains){
+ const isKralingse=/^kralingse\s*zoom$/i.test(street.name.trim());
+ if(isKralingse){
+  const pts=display.chains.flat().map(p=>L.latLng(p[1],p[0]));zonePoints.push(...pts);
+  if(pts.length>1){
+   const xy=pts.map(p=>({x:(p.lng-street.lon)*Math.cos(street.lat*Math.PI/180),y:p.lat-street.lat}));
+   const mx=xy.reduce((a,p)=>a+p.x,0)/xy.length,my=xy.reduce((a,p)=>a+p.y,0)/xy.length;
+   let xx=0,yy=0,xyc=0;for(const p of xy){xx+=(p.x-mx)**2;yy+=(p.y-my)**2;xyc+=(p.x-mx)*(p.y-my)}
+   const angle=.5*Math.atan2(2*xyc,xx-yy),c=Math.cos(angle),d=Math.sin(angle);
+   const along=xy.map(p=>p.x*c+p.y*d),across=xy.map(p=>-p.x*d+p.y*c);
+   const lo=Math.min(...along),hi=Math.max(...along),mid=(Math.min(...across)+Math.max(...across))/2;
+   const toLatLng=(u,v)=>[street.lat+u*d+v*c,street.lon+(u*c-v*d)/Math.cos(street.lat*Math.PI/180)];
+   const path=[toLatLng(lo,mid),toLatLng(hi,mid)];
+   L.polyline(path,{color:'#1769c2',weight:34,opacity:.30,lineCap:'round',interactive:false}).addTo(group);
+   L.polyline(path,{color:'#79baff',weight:28,opacity:.35,lineCap:'round',interactive:false}).addTo(group);
+  }
+ }
+ if(!isKralingse)for(const line of display.chains){
   const pts=line.map(p=>L.latLng(p[1],p[0]));zonePoints.push(...pts);
   L.polyline(pts,{color:'#1769c2',weight:34,opacity:.30,lineCap:'round',lineJoin:'round',interactive:false,className:'pm-waypoint-zone'}).addTo(group);
   L.polyline(pts,{color:'#79baff',weight:28,opacity:.35,lineCap:'round',lineJoin:'round',interactive:false}).addTo(group);
  }
- for(const gap of display.gaps){
+ if(!isKralingse)for(const gap of display.gaps){
   L.polyline(gap.map(p=>[p[1],p[0]]),{color:'#1769c2',weight:2,opacity:.65,dashArray:'5 7',interactive:false}).addTo(group);
  }
  const zoneLabel=L.marker(center,{interactive:false,keyboard:false,zIndexOffset:600,icon:L.divIcon({className:'pm-zone-label',html:'<span>GESELECTEERDE STRAAT</span>',iconSize:[160,28],iconAnchor:[80,-12]})}).addTo(group);
