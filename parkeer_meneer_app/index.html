@@ -233,39 +233,42 @@ body.dark-mode #pmTourCard #pmTourBack,body.dark-mode #pmTourCard #pmTourSkip{ba
 body.dark-mode #pmTourCard button:disabled{opacity:.55}
 </style><style>.pmMapFrame{position:relative}.pmMapTime{position:absolute;top:12px;right:12px;z-index:1000;background:#143f4c;color:#fff;padding:9px 15px;border-radius:12px;box-shadow:0 3px 12px #0004;pointer-events:none;text-align:center}.pmMapTime small{display:block;font-size:10px;letter-spacing:1px;color:#d5f3eb!important}.pmMapTime strong{font-size:28px;font-variant-numeric:tabular-nums;color:white!important}#chatBubble svg{width:54px;height:54px;display:block;margin:auto} .pmChatBrand{display:flex;align-items:center;gap:8px}.pmChatBrand svg{width:43px;height:43px}body.dark-mode #chatMessages .bot-message{background:#284b4a;color:#effafa!important}body.dark-mode #chatSuggestions button{background:#284b4a;color:#effafa;border-color:#56737a}@media(max-width:600px){.pmMapTime{top:8px;right:8px;padding:6px 10px}.pmMapTime strong{font-size:23px}}</style><style id="pmPolish">.pm-unified-logo{background:#e8f4f1!important;overflow:hidden}.pm-unified-logo svg{width:100%;height:100%;display:block}.pm-compact-demo{font-size:12px!important;color:#55776e!important;margin:6px 0 0!important}body.dark-mode .pm-compact-demo{color:#bfded2!important}body.dark-mode .pm-unified-logo{background:#d6eae4!important}</style>
 <style id="pmCompactParkingPopup">
-/* Compact, fixed and centred parking-area details; never let the popup cover the map. */
+/* Opaque, compact Leaflet popup. Keep Leaflet's own anchor positioning intact. */
 #datasetMap .leaflet-popup{
-  position:fixed!important;left:50%!important;top:50%!important;
-  transform:translate(-50%,-50%)!important;margin:0!important;
-  width:min(340px,calc(100vw - 36px))!important;
-  max-width:calc(100vw - 36px)!important;
-  z-index:1200!important;
+  position:absolute!important;left:auto!important;top:auto!important;
+  transform:none!important;margin-bottom:14px!important;
+  width:min(320px,calc(100vw - 52px))!important;
+  max-width:calc(100vw - 52px)!important;z-index:1200!important;
 }
 #datasetMap .leaflet-popup-content-wrapper{
-  background:#fff!important;color:#19333b!important;border:1px solid #d9e7e5;
-  border-radius:18px!important;box-shadow:0 16px 48px #102b3440!important;
-  padding:0!important;opacity:1!important;
+  background:#f7fbfa!important;color:#18343b!important;
+  border:1px solid #b8d2cc!important;border-radius:16px!important;
+  box-shadow:0 10px 30px #102b3445!important;padding:0!important;
+  opacity:1!important;
 }
-#datasetMap .leaflet-popup-content{width:auto!important;max-width:none!important;margin:22px 20px 18px!important;color:#19333b!important;line-height:1.5}
+#datasetMap .leaflet-popup-content{
+  box-sizing:border-box!important;width:auto!important;max-width:none!important;
+  margin:42px 16px 16px!important;color:#18343b!important;
+  line-height:1.45!important;overflow-wrap:anywhere!important;
+}
 #datasetMap .leaflet-popup-tip-container{display:none!important}
 #datasetMap .leaflet-popup-close-button{
-  top:8px!important;right:9px!important;width:36px!important;height:36px!important;
-  display:grid!important;place-items:center!important;border-radius:50%;
-  background:#edf4f2!important;color:#244b4b!important;font-size:25px!important;
-  font-weight:700!important;line-height:1!important;text-align:center!important;
-  padding:0!important;z-index:3!important;
+  top:7px!important;right:8px!important;width:32px!important;height:32px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  border-radius:50%!important;background:#e4efec!important;color:#174b46!important;
+  font-size:23px!important;font-weight:700!important;line-height:1!important;
+  padding:0!important;z-index:4!important;
 }
-#datasetMap .leaflet-popup-close-button:hover{background:#dcebe6!important;color:#123f3b!important}
-#datasetMap .leaflet-popup-content strong{display:block;padding-right:34px;font-size:16px;line-height:1.3}
-#datasetMap .leaflet-popup-content p{margin:10px 0;font-size:13px}
-#datasetMap .leaflet-popup-content button{min-height:44px!important;font-size:13px!important;font-weight:800!important}
+#datasetMap .leaflet-popup-content strong{display:block;padding-right:4px;font-size:15px;line-height:1.35}
+#datasetMap .leaflet-popup-content p{margin:8px 0!important;font-size:12px!important}
+#datasetMap .leaflet-popup-content button{box-sizing:border-box!important;width:100%!important;min-height:42px!important;white-space:normal!important}
 @media(max-width:600px){
-  #datasetMap .leaflet-popup{width:min(320px,calc(100vw - 28px))!important;max-width:calc(100vw - 28px)!important}
-  #datasetMap .leaflet-popup-content{margin:20px 16px 16px!important}
+ #datasetMap .leaflet-popup{width:min(290px,calc(100vw - 44px))!important;max-width:calc(100vw - 44px)!important}
+ #datasetMap .leaflet-popup-content{margin:40px 13px 13px!important;font-size:12px!important}
 }
-body.dark-mode #datasetMap .leaflet-popup-content-wrapper{background:#213940!important;color:#f1fafa!important;border-color:#45616a}
+body.dark-mode #datasetMap .leaflet-popup-content-wrapper{background:#203940!important;color:#f1fafa!important;border-color:#547078!important}
 body.dark-mode #datasetMap .leaflet-popup-content{color:#f1fafa!important}
-body.dark-mode #datasetMap .leaflet-popup-close-button{background:#36525a!important;color:#fff!important}
+body.dark-mode #datasetMap .leaflet-popup-close-button{background:#36545b!important;color:#fff!important}
 </style>
 </head>
 <body><div id="authPanel" class="auth-panel" aria-label="Parkeer Meneer account">
