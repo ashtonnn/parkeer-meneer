@@ -378,7 +378,7 @@ def nearby_garages():
             return jsonify(error="Locatie buiten Rotterdam"),400
     except (ValueError,TypeError):
         return jsonify(error="Ongeldige coördinaten"),400
-    query=f'[out:json][timeout:8];(nwr["amenity"="parking"]["parking"="multi-storey"](around:4500,{lat},{lon});nwr["amenity"="parking"]["parking"="underground"](around:4500,{lat},{lon}););out center 50;'
+    query=f'[out:json][timeout:12];(nwr["amenity"="parking"]["parking"="multi-storey"](around:2500,{lat},{lon});nwr["amenity"="parking"]["parking"="underground"](around:2500,{lat},{lon});nwr["amenity"="parking"]["parking"="surface"]["name"](around:2500,{lat},{lon});nwr["amenity"="parking"]["name"](around:2500,{lat},{lon}););out center 150;'
     for url in ("https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"):
         try:
             res=requests.get(url,params={"data":query},headers=HEADERS,timeout=7)
