@@ -723,6 +723,25 @@ async function planBMarkers(){
  n.textContent=name||'Parkeervoorziening';s.textContent=(garage?'Parkeergarage':'Parkeergelegenheid')+' · '+Math.round(Math.hypot((lat-chosen.lat)*111320,(lon-chosen.lon)*69000))+' m hemelsbreed · bezetting onbekend';a.textContent='Navigeer naar parkeergarage';a.style.cssText='display:block;background:#174b91;color:white!important;text-align:center;padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:700;margin:8px 0;';a.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(tags.address?name+' '+tags.address+' Rotterdam':lat+','+lon);a.target='_blank';a.rel='noopener noreferrer';p.append(n,s,a);const photo=document.createElement('img');photo.alt='Foto van '+name;photo.style.cssText='width:100%;max-width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:8px 0';const raw=tags.image||'';const commons=tags.wikimedia_commons||'';let photoUrl='';if(/^https:\/\//i.test(raw))photoUrl=raw;else if(commons.startsWith('File:'))photoUrl='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(commons.slice(5));if(photoUrl){photo.src=photoUrl;photo.loading='lazy';photo.onerror=()=>{photo.replaceWith(document.createTextNode('Foto niet beschikbaar'));};p.prepend(photo);}else{const missing=document.createElement('p');missing.textContent='';}const info=document.createElement('a');info.textContent='Bekijk garage, foto’s en website';info.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((name||'Parkeergarage')+' '+lat+','+lon);info.target='_blank';info.rel='noopener noreferrer';info.style.display='block';p.append(info);if(list&&garage){const card=p.cloneNode(true);card.style.cssText='padding:14px;border:1px solid #9ca3af;border-radius:12px';list.append(card);}
  const m=L.marker([lat,lon],{zIndexOffset:500,icon:L.divIcon({className:'pm-parking-location',html:'<span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;background:'+'#174b91'+';color:white;border:2px solid white;border-radius:5px;box-shadow:0 1px 4px #0008;font:bold 14px sans-serif">P</span>',iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-13]}),title:name,alt:name,keyboard:true});m.bindTooltip(name,{direction:'top',offset:[0,-24]});m.bindPopup(p,{autoClose:true,closeOnClick:true,autoPan:true}).addTo(layer);m.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);m.openPopup();const panel=document.getElementById('parkingLocationDetails');if(panel){panel.replaceChildren(p.cloneNode(true));panel.hidden=false;}});
  }
+ /* The four additional streets use the same five named garage pins, popups and routes as Weena. */
+ const supportedGarageStreets=/^(kralingse zoom|coolsingel|meent|kruisplein)$/i.test(chosen.name.trim());
+ if(supportedGarageStreets){
+  const lat=chosen.lat,lon=chosen.lon;
+  try{
+   const response=await fetch('/api/nearby-garages?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon));
+   const data=await response.json();
+   if(token!==planBToken)return;
+   const seen=new Set();
+   const garages=(data.elements||[]).map(g=>({...g,y:Number(g.lat??g.center?.lat),x:Number(g.lon??g.center?.lon)}))
+    .filter(g=>Number.isFinite(g.y)&&Number.isFinite(g.x)&&g.tags?.name)
+    .sort((a,b)=>garageDistance(lat,lon,a.y,a.x)-garageDistance(lat,lon,b.y,b.x))
+    .filter(g=>{const key=g.tags.name.toLowerCase().trim();if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5);
+   for(const g of garages)marker(g.y,g.x,g.tags.name,'OpenStreetMap',true,g.tags||{});
+   if($('sourceCheck'))$('sourceCheck').textContent=garages.length+' garage-locaties · OpenStreetMap · bezetting onbekend';
+   if(!garages.length)planBKey='';
+  }catch(err){planBKey='';if($('sourceCheck'))$('sourceCheck').textContent='Garage-locaties tijdelijk niet beschikbaar';}
+  return;
+ }
  if(/^weena$/i.test(chosen.name.trim())){const garages=[[51.9232,4.4652,'P2 Groothandelsgebouw','Schaatsbaan 33'],[51.9230,4.4661,'P1 Groothandelsgebouw','Conradstraat 52'],[51.9220,4.4715,'Stadsgarage Schouwburgplein 2','Weenatunnel 50'],[51.9225,4.4727,'Central Plaza Parking','Kruisstraat 13'],[51.9227,4.4738,'Q-Park Weena','Karel Doormanstraat 10']];for(const [y,x,n,address] of garages)marker(y,x,n,'Parkeerpro',true,{address});if($('sourceCheck'))$('sourceCheck').textContent='Vijf vaste garagegegevens · bron Parkeerpro · bezetting onbekend';return;}
 const lat=chosen.lat,lon=chosen.lon;let w='WFS: ophalen…',oStatus='OSM: ophalen…';const report=()=>{if(token===planBToken&&$('sourceCheck'))$('sourceCheck').textContent=w+' | '+oStatus;};report();
  await Promise.allSettled([
