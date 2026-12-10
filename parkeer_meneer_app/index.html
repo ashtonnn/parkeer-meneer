@@ -731,11 +731,11 @@ async function planBMarkers(){
    const response=await fetch('/api/nearby-garages?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon));
    const data=await response.json();
    if(token!==planBToken)return;
-   const seen=new Set();
+   const seen=new Set(),seenCoords=[];
    const garages=(data.elements||[]).map(g=>({...g,y:Number(g.lat??g.center?.lat),x:Number(g.lon??g.center?.lon)}))
     .filter(g=>Number.isFinite(g.y)&&Number.isFinite(g.x)&&g.tags?.name)
     .sort((a,b)=>garageDistance(lat,lon,a.y,a.x)-garageDistance(lat,lon,b.y,b.x))
-    .filter(g=>{const key=g.tags.name.toLowerCase().trim();if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5);
+    .filter(g=>{const key=g.tags.name.toLowerCase().toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^(pr|penr)/,'pr');if(seen.has(key)||seenCoords.some(p=>garageDistance(p[0],p[1],g.y,g.x)<100))return false;seen.add(key);seenCoords.push([g.y,g.x]);return true;}).slice(0,5);
    for(const g of garages)marker(g.y,g.x,g.tags.name,'OpenStreetMap',true,g.tags||{});
    if($('sourceCheck'))$('sourceCheck').textContent=garages.length+' garage-locaties · OpenStreetMap · bezetting onbekend';
    if(!garages.length&&/kralingse zoom/i.test(chosen.name)){marker(51.9198,4.5333,'P+R Kralingse Zoom','Gemeente Rotterdam',true,{address:'Kralingse Zoom 70, Rotterdam'});if($('sourceCheck'))$('sourceCheck').textContent='P+R Kralingse Zoom · vaste locatie · bezetting onbekend';}else if(!garages.length)planBKey='';
