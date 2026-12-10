@@ -795,7 +795,22 @@ function renderDatasetMap(){
 
 
  });
- if(lines.length&&datasetMap._pmGeometry!==chosen.geometries){datasetMap._pmGeometry=chosen.geometries;const bounds=L.latLngBounds(lines.flatMap(line=>line.map(p=>[p[1],p[0]])));if(bounds.isValid())datasetMap.fitBounds(bounds.pad(.25),{maxZoom:16});}
+ // Center the initial street view on actual simulated parking areas, not the street's nominal coordinate.
+ // Do not reset the user's pan/zoom when only the simulation time changes.
+ const parkingViewKey=chosen.name+'|'+(bgtGeoJson?.features?.length||0)+'|'+(bgtGeoJson?.features?.[0]?.id||'');
+ if(datasetMap._pmParkingViewKey!==parkingViewKey){
+  datasetMap._pmParkingViewKey=parkingViewKey;
+  const freePoints=bayVisibility.filter(x=>x.marker&&x.shape&&x.shape.options&&x.shape.options.color==='#008b42').map(x=>x.marker.getLatLng());
+  const allPoints=bayVisibility.map(x=>x.marker.getLatLng());
+  const focusPoints=freePoints.length?freePoints:allPoints;
+  if(focusPoints.length){
+   const bounds=L.latLngBounds(focusPoints);
+   if(bounds.isValid())datasetMap.fitBounds(bounds.pad(0.12),{paddingTopLeft:[28,65],paddingBottomRight:[28,32],maxZoom:17,animate:false});
+  }else if(lines.length){
+   const bounds=L.latLngBounds(lines.flatMap(line=>line.map(p=>[p[1],p[0]])));
+   if(bounds.isValid())datasetMap.fitBounds(bounds.pad(.15),{maxZoom:16,animate:false});
+  }else datasetMap.setView([chosen.lat,chosen.lon],16);
+ }
  $('datasetMapStatus').textContent=parking.length?(lines.length?parking.length+' BGT-parkeervlakken binnen 35 meter van de straatgeometrie. ':'Straatgeometrie ontbreekt; alleen BGT-vlakken in de omgeving. ')+'Groen/rood = simulatie, geen live bezetting.':(lines.length?'Geen BGT-parkeervlakken binnen 35 meter van de bekende straatgeometrie gevonden.':'Straatgeometrie niet beschikbaar; parkeervlakken kunnen niet aan de straat worden gekoppeld.');
  updateBayVisibility();planBMarkers();setTimeout(()=>datasetMap.invalidateSize(),150);
 }
