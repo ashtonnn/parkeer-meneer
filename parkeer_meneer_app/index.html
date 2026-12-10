@@ -689,13 +689,32 @@ function renderDatasetMap(){
  const items=stateAt(hour,minute);
  activeZoneCount=parking.length;zoneNavigationPoints=[];
  datasetLayer=L.featureGroup().addTo(datasetMap);
- parking.forEach((f,i)=>{
- const bays=items.filter((b,j)=>j%parking.length===i);if(!bays.length&&items.length)bays.push(items[i%items.length]);const free=bays.filter(b=>!b.occupied).length;const accessible=false,electric=false;
+ // Split long real polygons into estimated sections using polygon clipping, never bounding-box rectangles.
+ function pmSections(f){
+ const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+ const out=[];
+ for(const poly of polys){
+ if(!poly||poly.length!==1){out.push({...f,geometry:{type:'Polygon',coordinates:poly}});continue;}
+ const ring=poly[0];if(ring.length<4)continue;
+ const origin=ring[0], pts=ring.slice(0,-1).map(p=>[(p[0]-origin[0])*scale,(p[1]-origin[1])*111320]);
+ let dx=1,dy=0,longest=0;for(let j=0;j<pts.length;j++){const a=pts[j],b=pts[(j+1)%pts.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d>longest){longest=d;dx=(b[0]-a[0])/d;dy=(b[1]-a[1])/d;}}
+ const proj=p=>p[0]*dx+p[1]*dy,lo=Math.min(...pts.map(proj)),hi=Math.max(...pts.map(proj)),n=Math.min(80,Math.max(1,Math.round((hi-lo)/5.5)));
+ if(n<2){out.push({...f,geometry:{type:'Polygon',coordinates:poly}});continue;}
+ // Only split convex polygons; preserve complex shapes and holes intact.
+ let signs=new Set();for(let j=0;j<pts.length;j++){const a=pts[j],b=pts[(j+1)%pts.length],d=pts[(j+2)%pts.length],cross=(b[0]-a[0])*(d[1]-b[1])-(b[1]-a[1])*(d[0]-b[0]);if(Math.abs(cross)>0.0001)signs.add(Math.sign(cross));}
+ if(signs.size>1){out.push({...f,geometry:{type:'Polygon',coordinates:poly}});continue;}
+ function clip(ps,v,sign){const result=[];for(let j=0;j<ps.length;j++){const a=ps[j],b=ps[(j+1)%ps.length],da=(proj(a)-v)*sign,db=(proj(b)-v)*sign;if(da>=0)result.push(a);if((da>=0)!==(db>=0)){const t=da/(da-db);result.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}}return result;}
+ for(let j=0;j<n;j++){const p=clip(clip(pts,lo+(hi-lo)*j/n,1),lo+(hi-lo)*(j+1)/n,-1);if(p.length<3)continue;const coords=p.map(q=>[origin[0]+q[0]/scale,origin[1]+q[1]/111320]);coords.push(coords[0]);out.push({...f,properties:{...f.properties,estimated:true},geometry:{type:'Polygon',coordinates:[coords]}});}
+ }return out;
+ }
+ const sections=parking.flatMap(pmSections);
+ sections.forEach((f,i)=>{
+ const bays=items.filter((b,j)=>j%sections.length===i);if(!bays.length&&items.length)bays.push(items[i%items.length]);const free=bays.filter(b=>!b.occupied).length;const accessible=false,electric=false;
  if(!bays.length)return;const color=accessible?'#2563eb':electric?'#d4a000':free>=bays.length/2?'#008b42':'#b91c1c';
  const shape=L.geoJSON(f,{style:{color:color,weight:3,fillColor:color,fillOpacity:.65,interactive:true}}).addTo(datasetLayer);
  const center=shape.getBounds().getCenter();zoneNavigationPoints.push({lat:center.lat,lon:center.lng});
  const p=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('p'),link=document.createElement('a');
- title.textContent=chosen.name+' · Parkeergebied '+(i+1);note.textContent=(accessible?'Vermoedelijke gehandicaptenparkeerplaats (OSM) · ':electric?'Vermoedelijke laadplaats (OSM) · ':'')+(free>=bays.length/2?'Vrij':'Bezet')+' volgens simulatie · BGT-parkeergebied. Controleer lokale borden.';
+ title.textContent=chosen.name+' · '+(f.properties?.estimated?'Geschat parkeervak ':'Parkeergebied ')+(i+1);note.textContent=(accessible?'Vermoedelijke gehandicaptenparkeerplaats (OSM) · ':electric?'Vermoedelijke laadplaats (OSM) · ':'')+(free>=bays.length/2?'Vrij':'Bezet')+' volgens simulatie · '+(f.properties?.estimated?'Geschat vak binnen echt BGT-parkeervlak':'BGT-parkeergebied')+'. Controleer lokale borden.';
  link.textContent='Navigeer naar deze locatie';link.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(center.lat+','+center.lng);link.target='_blank';link.rel='noopener noreferrer';p.append(title,note,link);
  const bayIcon=L.divIcon({className:'pm-bay-marker',html:'<div style="width:44px;height:44px;display:grid;place-items:center"><span style="display:grid;place-items:center;width:25px;height:36px;border:2px solid white;border-radius:4px;background:'+color+';box-shadow:0 1px 5px #0008;color:white;font:bold 15px sans-serif">'+(accessible?'♿':electric?'⚡':'P')+'</span></div>',iconSize:[44,44],iconAnchor:[22,22]});const bayMarker=L.marker(center,{icon:bayIcon,keyboard:true,title:chosen.name+' · Gesimuleerde parkeerplek'}).addTo(datasetLayer);bayMarker.bindPopup(p);function focusBay(){datasetMap.closePopup();const targetZoom=Math.max(datasetMap.getZoom(),20);if(datasetMap.getZoom()===targetZoom&&datasetMap.getZoom()>=20){bayMarker.openPopup();return;}datasetMap.flyTo(center,targetZoom,{duration:0.65});}bayMarker.off('click',bayMarker._openPopup);bayMarker.on('click',focusBay);shape.on('click',focusBay);
 
