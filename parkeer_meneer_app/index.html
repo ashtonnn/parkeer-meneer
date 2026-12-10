@@ -858,7 +858,7 @@ async function loadBgtForStreet(){
   bgtGeoJson=null;bgtParkingSurfaceCount=0;pmSpecial=[];
   $('bgtEvidence').textContent='BGT-wegdelen rond '+chosen.name+': ophalen…';
   try{
-    const extent=Math.max(Number($('searchRadius')?.value)||200,...(chosen.geometries||[]).flatMap(g=>g.type==='LineString'?g.coordinates:g.type==='MultiLineString'?g.coordinates.flat():[]).map(p=>Math.ceil(Math.max(Math.abs(p[1]-chosen.lat)*111320,Math.abs(p[0]-chosen.lon)*111320*Math.cos(chosen.lat*Math.PI/180))+100)));const url='/api/school/bgt?'+new URLSearchParams({lat:chosen.lat,lon:chosen.lon,radius:Math.min(2000,extent)});
+    const extent=Math.max(/^(coolsingel|weena|meent|kruisplein|kralingse zoom)$/i.test(chosen.name.trim())?400:200,Number($('searchRadius')?.value)||200,...(chosen.geometries||[]).flatMap(g=>g.type==='LineString'?g.coordinates:g.type==='MultiLineString'?g.coordinates.flat():[]).map(p=>Math.ceil(Math.max(Math.abs(p[1]-chosen.lat)*111320,Math.abs(p[0]-chosen.lon)*111320*Math.cos(chosen.lat*Math.PI/180))+100)));const url='/api/school/bgt?'+new URLSearchParams({lat:chosen.lat,lon:chosen.lon,radius:Math.min(2000,extent)});
     const response=await fetch(url,{cache:'no-store'});
     const result=await response.json();
     if(requestId!==bgtRequest)return;
@@ -866,7 +866,7 @@ async function loadBgtForStreet(){
     if(result.features?.type==='FeatureCollection'&&Array.isArray(result.features.features)){
       bgtGeoJson=result.features;
       bgtParkingSurfaceCount=Number(result.parking_surface_count)||0;renderDatasetMap();
-      $('bgtEvidence').textContent='PDOK BGT: '+bgtGeoJson.features.length+' echte geografische objecten rond '+chosen.name+' ontvangen; '+bgtParkingSurfaceCount+' als parkeervlak aangeduid (geen bezettingsinformatie).';
+      $('bgtEvidence').textContent='PDOK BGT: '+bgtGeoJson.features.length+' echte parkeervlakken rond '+chosen.name+' ontvangen; '+bgtParkingSurfaceCount+' als parkeervlak aangeduid (geen bezettingsinformatie).';
     }
   }catch(error){
     $('bgtEvidence').textContent='PDOK BGT: ophalen mislukt; de simulatie blijft beschikbaar.';
