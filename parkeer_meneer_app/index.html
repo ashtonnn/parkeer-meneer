@@ -691,13 +691,29 @@ function renderDatasetMap(){
  datasetLayer=L.featureGroup().addTo(datasetMap);
  parking.forEach((f,i)=>{
  const bays=items.filter((b,j)=>j%parking.length===i);if(!bays.length&&items.length)bays.push(items[i%items.length]);const free=bays.filter(b=>!b.occupied&&!b.accessible).length;const accessible=bays.length&&bays.every(b=>b.accessible);
- if(!bays.length)return;const color=accessible?'#2563eb':free?'#008b42':'#b91c1c';
+ if(!bays.length)return;const color=accessible?'#2563eb':free>=bays.length/2?'#008b42':'#b91c1c';
  const shape=L.geoJSON(f,{style:{color:color,weight:3,fillColor:color,fillOpacity:.65,interactive:true}}).addTo(datasetLayer);
  const center=shape.getBounds().getCenter();zoneNavigationPoints.push({lat:center.lat,lon:center.lng});
  const p=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('p'),link=document.createElement('a');
  title.textContent=chosen.name+' · Parkeerplek '+(i+1);note.textContent=accessible?'Gesimuleerde toegankelijke parkeerplek; werkelijke toegankelijkheid onbekend':bays.length?(free?'Gesimuleerde beschikbaarheid: mogelijk ruimte':'Gesimuleerde beschikbaarheid: druk')+' · werkelijke bezetting onbekend':'Geen simulatie voor dit vlak';
  link.textContent='Navigeer naar deze locatie';link.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(center.lat+','+center.lng);link.target='_blank';link.rel='noopener noreferrer';p.append(title,note,link);
  const bayIcon=L.divIcon({className:'pm-bay-marker',html:'<div style="width:44px;height:44px;display:grid;place-items:center"><span style="display:grid;place-items:center;width:25px;height:36px;border:2px solid white;border-radius:4px;background:'+color+';box-shadow:0 1px 5px #0008;color:white;font:bold 15px sans-serif">'+(accessible?'♿':'P')+'</span></div>',iconSize:[44,44],iconAnchor:[22,22]});const bayMarker=L.marker(center,{icon:bayIcon,keyboard:true,title:chosen.name+' · Gesimuleerde parkeerplek'}).addTo(datasetLayer);bayMarker.bindPopup(p);function focusBay(){datasetMap.closePopup();const targetZoom=Math.max(datasetMap.getZoom(),20);if(datasetMap.getZoom()===targetZoom&&datasetMap.getCenter().distanceTo(center)<2){bayMarker.openPopup();return;}datasetMap.once('moveend',()=>bayMarker.openPopup());datasetMap.flyTo(center,targetZoom,{duration:0.65});}bayMarker.off('click',bayMarker._openPopup);bayMarker.on('click',focusBay);shape.on('click',focusBay);
+ const bounds=shape.getBounds(), width=(bounds.getEast()-bounds.getWest())*scale,height=(bounds.getNorth()-bounds.getSouth())*111320;
+ const horizontal=width>=height, length=horizontal?width:height;
+ const count=Math.max(1,Math.min(40,Math.floor(length/5.5)));
+ const detail=L.layerGroup(); 
+ for(let k=0;k<count;k++){
+ const offset=(k-(count-1)/2)*5.5;
+ const y=center.lat+(horizontal?0:offset/111320),x=center.lng+(horizontal?offset/scale:0);
+ const b=bays[k%bays.length], col=b.accessible?'#2563eb':b.occupied?'#b91c1c':'#008b42';
+ const dy=(horizontal?1.15:2.5)/111320,dx=(horizontal?2.5:1.15)/scale;
+ const rect=L.rectangle([[y-dy,x-dx],[y+dy,x+dx]],{color:'#fff',weight:1.5,fillColor:col,fillOpacity:.9});
+ const popup=document.createElement('div'), heading=document.createElement('strong'), status=document.createElement('p'), nav=link.cloneNode(true);
+ heading.textContent=chosen.name+' · Vak '+(i+1)+'.'+(k+1);status.textContent=(b.accessible?'Toegankelijk':b.occupied?'Bezet':'Vrij')+' volgens simulatie · geschatte vakindeling';nav.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(y+','+x);popup.append(heading,status,nav);rect.bindPopup(popup);detail.addLayer(rect);
+ }
+ function syncDetail(){if(!datasetMap.hasLayer(datasetLayer))return;if(datasetMap.getZoom()>=20){if(datasetLayer.hasLayer(bayMarker))datasetLayer.removeLayer(bayMarker);if(!datasetLayer.hasLayer(detail))datasetLayer.addLayer(detail);}else{if(datasetLayer.hasLayer(detail))datasetLayer.removeLayer(detail);if(!datasetLayer.hasLayer(bayMarker))datasetLayer.addLayer(bayMarker);}}
+ datasetMap.on('zoomend',syncDetail);datasetLayer.once('remove',()=>datasetMap.off('zoomend',syncDetail));syncDetail();
+
 
  });
  if(lines.length&&datasetMap._pmGeometry!==chosen.geometries){datasetMap._pmGeometry=chosen.geometries;const bounds=L.latLngBounds(lines.flatMap(line=>line.map(p=>[p[1],p[0]])));if(bounds.isValid())datasetMap.fitBounds(bounds,{maxZoom:19,padding:[25,25]});}
