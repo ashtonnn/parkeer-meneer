@@ -379,7 +379,7 @@ def nearby_garages():
     except (ValueError,TypeError):
         return jsonify(error="Ongeldige coördinaten"),400
     query=f'[out:json][timeout:8];(nwr["amenity"="parking"]["parking"="multi-storey"](around:4500,{lat},{lon});nwr["amenity"="parking"]["parking"="underground"](around:4500,{lat},{lon}););out center 50;'
-    for url in ("https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"):
+    for url in ("https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"):
         try:
             res=requests.get(url,params={"data":query},headers=HEADERS,timeout=7)
             res.raise_for_status()
@@ -387,6 +387,25 @@ def nearby_garages():
         except (requests.RequestException,ValueError) as exc:
             app.logger.warning("OSM garage endpoint %s: %s",url,exc)
             continue
+    # Independent official Dutch parking register fallback.
+    try:
+        rdw=requests.get("https://opendata.rdw.nl/resource/8mwp-wd9d.json",params={"$limit":5000},headers=HEADERS,timeout=8)
+        rdw.raise_for_status()
+        elements=[]
+        for row in rdw.json():
+            point=row.get("location") or row.get("geolocation") or {}
+            try:
+                y=float(point.get("latitude") or row.get("latitude")); x=float(point.get("longitude") or row.get("longitude"))
+            except (ValueError,TypeError,AttributeError):
+                continue
+            if ((y-lat)*111)**2+((x-lon)*69)**2>4.5**2: continue
+            name=row.get("areadesc") or row.get("area_desc") or row.get("name")
+            if not name: continue
+            elements.append({"lat":y,"lon":x,"tags":{"name":name,"source":"RDW"}})
+        if elements:
+            return jsonify(elements=elements,source="RDW")
+    except (requests.RequestException,ValueError,TypeError) as exc:
+        app.logger.warning("RDW fallback: %s",exc)
     return jsonify(error="Kaartdienst tijdelijk niet bereikbaar",elements=[]),503
 
 
