@@ -764,7 +764,7 @@ async function planBMarkers(){
  if(token!==planBToken)return;
  const seen=new Set(),points=[];
  for(const g of candidates.filter(g=>Number.isFinite(g.y)&&Number.isFinite(g.x)&&g.tags?.name&&garageDistance(lat,lon,g.y,g.x)<=2500).sort((a,b)=>garageDistance(lat,lon,a.y,a.x)-garageDistance(lat,lon,b.y,b.x))){
- const k=g.tags.name.toLowerCase().replace(/\b(?:stadsgarage|parkeergarage|parking|garage|interparking|q-park)\b/g,'').replace(/[^a-z0-9]/g,'');
+ const k=/kralingse\s*zoom/i.test(g.tags.name)&&/(?:p\s*[+&-]?\s*r\b|park\s*(?:and|en|&)\s*ride|transferium)/i.test(g.tags.name)?'prkralingsezoom':g.tags.name.toLowerCase().replace(/\b(?:stadsgarage|parkeergarage|parking|garage|interparking|q-park)\b/g,'').replace(/[^a-z0-9]/g,'');
  if(seen.has(k)||points.some(p=>garageDistance(p[0],p[1],g.y,g.x)<35))continue;
  seen.add(k);points.push([g.y,g.x]);marker(g.y,g.x,g.tags.name,g.source,true,g.tags);
  if(points.length===5)break;
