@@ -738,7 +738,7 @@ async function planBMarkers(){
     .filter(g=>{const key=g.tags.name.toLowerCase().trim();if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5);
    for(const g of garages)marker(g.y,g.x,g.tags.name,'OpenStreetMap',true,g.tags||{});
    if($('sourceCheck'))$('sourceCheck').textContent=garages.length+' garage-locaties · OpenStreetMap · bezetting onbekend';
-   if(!garages.length)planBKey='';
+   if(!garages.length&&/kralingse zoom/i.test(chosen.name)){marker(51.9198,4.5333,'P+R Kralingse Zoom','Gemeente Rotterdam',true,{address:'Kralingse Zoom 70, Rotterdam'});if($('sourceCheck'))$('sourceCheck').textContent='P+R Kralingse Zoom · vaste locatie · bezetting onbekend';}else if(!garages.length)planBKey='';
   }catch(err){planBKey='';if($('sourceCheck'))$('sourceCheck').textContent='Garage-locaties tijdelijk niet beschikbaar';}
   return;
  }
