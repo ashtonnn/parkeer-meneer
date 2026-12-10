@@ -723,6 +723,18 @@ async function planBMarkers(){
  n.textContent=name||'Parkeervoorziening';s.textContent=(garage?'Parkeergarage':'Parkeergelegenheid')+' · '+Math.round(Math.hypot((lat-chosen.lat)*111320,(lon-chosen.lon)*69000))+' m hemelsbreed · bezetting onbekend';a.textContent='Navigeer naar parkeergarage';a.style.cssText='display:block;background:#174b91;color:white!important;text-align:center;padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:700;margin:8px 0;';a.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(tags.address?name+' '+tags.address+' Rotterdam':lat+','+lon);a.target='_blank';a.rel='noopener noreferrer';const tariff=document.createElement('p');tariff.style.cssText='font-size:12px;font-weight:700;margin:6px 0';tariff.textContent=tags.charge==='no'||tags.fee==='no'?'Tarief: gratis volgens OpenStreetMap; controleer voorwaarden':tags.charge&&/^[€0-9]/.test(tags.charge)?'Tarief (OSM): '+tags.charge+' · controleer actueel tarief':'Tarief: controleer actuele prijs bij de garage';p.append(n,s,tariff,a);const photo=document.createElement('img');photo.alt='Foto van '+name;photo.style.cssText='width:100%;max-width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:8px 0';const raw=tags.image||'';const commons=tags.wikimedia_commons||'';let photoUrl='';if(/^https:\/\//i.test(raw))photoUrl=raw;else if(commons.startsWith('File:'))photoUrl='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(commons.slice(5));if(photoUrl){photo.src=photoUrl;photo.loading='lazy';photo.onerror=()=>{photo.replaceWith(document.createTextNode('Foto niet beschikbaar'));};p.prepend(photo);}else{const missing=document.createElement('p');missing.textContent='';}if(list&&garage){const card=p.cloneNode(true);card.style.cssText='padding:14px;border:1px solid #9ca3af;border-radius:12px';list.append(card);}
  const m=L.marker([lat,lon],{zIndexOffset:500,icon:L.divIcon({className:'pm-parking-location',html:'<span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;background:'+'#174b91'+';color:white;border:2px solid white;border-radius:5px;box-shadow:0 1px 4px #0008;font:bold 14px sans-serif">P</span>',iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-13]}),title:name,alt:name,keyboard:true});m.bindTooltip(name,{direction:'top',offset:[0,-24]});m.bindPopup(p,{autoClose:true,closeOnClick:true,autoPan:true}).addTo(layer);m.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);m.openPopup();const panel=document.getElementById('parkingLocationDetails');if(panel){panel.replaceChildren(p.cloneNode(true));panel.hidden=false;}});
  }
+ if(/^kruisplein$/i.test(chosen.name.trim())){
+  const garages=[
+   [51.9232,4.4652,'P2 Groothandelsgebouw','Schaatsbaan 33'],
+   [51.9230,4.4661,'P1 Groothandelsgebouw','Conradstraat 52'],
+   [51.9220,4.4715,'Stadsgarage Schouwburgplein 2','Weenatunnel 50'],
+   [51.9225,4.4727,'Central Plaza Parking','Kruisstraat 13'],
+   [51.9227,4.4738,'Q-Park Weena','Karel Doormanstraat 10']
+  ];
+  for(const [y,x,n,address] of garages)marker(y,x,n,'Vaste parkeerlocatie',true,{address});
+  if($('sourceCheck'))$('sourceCheck').textContent='Vijf benoemde parkeerlocaties bij Kruisplein · bezetting onbekend';
+  return;
+ }
  /* The four additional streets use the same five named garage pins, popups and routes as Weena. */
  const supportedGarageStreets=/^(kralingse zoom|coolsingel|meent|kruisplein)$/i.test(chosen.name.trim());
  if(supportedGarageStreets){
